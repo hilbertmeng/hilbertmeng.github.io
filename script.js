@@ -12,7 +12,17 @@ themeToggle.addEventListener("click", () => {
 
 document.querySelector("#year").textContent = new Date().getFullYear();
 
-const portrait = document.querySelector(".portrait-frame img");
+const portrait = document.querySelector(".profile-photo img");
 portrait.addEventListener("error", () => {
   portrait.style.display = "none";
 });
+
+const progress = document.querySelector(".scroll-progress span");
+const updateProgress = () => {
+  const distance = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = distance > 0 ? `${(window.scrollY / distance) * 100}%` : "0%";
+};
+
+window.addEventListener("scroll", updateProgress, { passive: true });
+window.addEventListener("resize", updateProgress);
+updateProgress();
