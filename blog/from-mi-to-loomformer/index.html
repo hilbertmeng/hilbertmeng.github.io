@@ -78,6 +78,7 @@
           </li>
           <li><a href="#sec-5">5. Discussion: Two Dual Views</a></li>
           <li><a href="#sec-6">6. Summary &amp; Resources</a></li>
+          <li><a href="#references">Figure Credits &amp; References</a></li>
         </ul>
       </aside>
 
@@ -95,6 +96,23 @@
         <p>
           In our recent work <strong>LoomFormer</strong>, we took another step toward improving cross-layer connectivity in Transformers: by introducing a <em>matrix residual stream</em>, we enable dynamic cross-layer composition directly at the granularity of individual attention heads. Here I want to share the thinking and the research journey behind it. A “loom” weaves warp and weft threads together; intuitively, in this architecture, attention-head outputs travel more directly and dynamically along both the horizontal (cross-token) and vertical (cross-layer) axes. Why build this? In what follows, I trace our progression from mechanistic interpretability, through intra-layer dynamic composition (<strong>DCFormer</strong>) and multiway cross-layer aggregation (<strong>MUDDFormer</strong>), all the way to head-level explicit dynamic mixing in <strong>LoomFormer</strong>.
         </p>
+
+        <div class="video-card">
+          <div class="video-card-head">
+            <strong>Video Walkthrough · From Mechanistic Interpretability to LoomFormer</strong>
+            <a href="https://youtu.be/Rll8Wmqsb7E" target="_blank" rel="noreferrer">Watch on YouTube ↗</a>
+          </div>
+          <div class="video-frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/Rll8Wmqsb7E"
+              title="From Mechanistic Interpretability to LoomFormer: Upgrading Transformer Circuits"
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>
+        </div>
 
         <div class="resource-box">
           <h4>Featured Paper &amp; Open-Weight Models</h4>
@@ -146,16 +164,16 @@
         <h2 id="tldr">TL;DR</h2>
         <ul>
           <li>
-            When a language model predicts <code>Berlin</code> after <code>Germany:</code>, why does it still look back at <code>Madrid</code>? An earlier head that read <code>Madrid</code> tells a downstream head <em>what kind of thing to look for</em>, and that downstream head then pulls the right clue from <code>Germany</code>. One head’s OV write feeds into another head’s QK match—and two heads wire themselves into a circuit.
+            <strong>Circuits expose a structural bottleneck:</strong> Tracing real predictions (<code>Germany: → Berlin</code> in SmolLM2-360M and multi-step reasoning in GAR) shows that Transformers solve tasks by <em>composing QK and OV circuits across layers and tokens</em>—for instance, an earlier head reading <code>Madrid</code> shapes what a later head queries, and that later head pulls the answer clue from <code>Germany</code>. Yet standard Transformers freeze cross-layer head couplings (\(W_I W_O\)) after training and squeeze all communication through a single narrow residual stream.
           </li>
           <li>
-            Following this circuit perspective, we iterated on how heads connect to one another. <strong>DCFormer</strong> lets heads in the same layer borrow each other’s attention distributions. <strong>MUDDFormer</strong> lets Q, K, V, and the residual path each choose how to combine outputs from earlier layers. Yet if a downstream head wants to read <em>more</em> of Layer 5’s H1 and <em>less</em> of Layer 5’s H3, adjusting a single layer-level weight for Layer 5 cannot separate them.
+            <strong>From intra-layer to layer-level dynamic mixing:</strong> <strong>DCFormer</strong> (ICML 2024 Oral) lets heads dynamically borrow attention patterns <em>within a layer</em>. <strong>MUDDFormer</strong> (ICML 2025) decouples Q, K, V, and residual streams to dynamically mix outputs <em>across layers</em>—but because every layer still sums its heads together first, it cannot selectively boost Layer 5’s H1 while suppressing Layer 5’s H3.
           </li>
           <li>
-            <strong>LoomFormer</strong> writes each head’s pre-\(W_O\) vector into a per-token matrix memory \(M\). A downstream head reads \(M\) once and assigns distinct, input-dependent coefficients to H1 and H3. Along a single direct memory path, each cross-layer handoff simply multiplies the entire head vector by a dynamic scalar.
+            <strong>LoomFormer unlocks per-token, head-level rewiring:</strong> By maintaining a fixed-size per-token <strong>matrix memory stream</strong> \(M \in \mathbb{R}^{d_k \times d}\) that stores Pre-\(W_O\) head outputs, a downstream head reads \(M\) once and assigns distinct, input-dependent signed scalars to H1 and H3. Along a direct memory path, static dense \(d \times d\) cross-layer products turn into lossless dynamic \(c_{ij} I_d\) handoffs—equivalently viewing \(M\) as depth-evolving <em>Fast Weights</em>.
           </li>
           <li>
-            Trained on the same 300B Pile tokens, <strong>LoomPythia-2.8B</strong> matches <strong>Pythia-12B</strong> at <strong>59.9%</strong> 0-shot average accuracy across 10 downstream benchmarks, and surpasses it in 5-shot accuracy (<strong>61.6%</strong> vs. <strong>60.8%</strong>).
+            <strong>Strong scaling &amp; long-chain reasoning gains:</strong> At ~2% extra FLOPs (90%–97% baseline throughput), LoomFormer achieves <strong>3.19× compute equivalence</strong> over Transformer++ on Pile scaling laws. Trained on 300B tokens, <strong>LoomPythia-2.8B</strong> matches <strong>Pythia-12B</strong> on 0-shot average accuracy (<strong>59.9%</strong>) and surpasses it in 5-shot (<strong>61.6% vs. 60.8%</strong>), while jumping to <strong>71.2%</strong> on RULER 2K (vs. 43.1% Transformer++) and <strong>100%</strong> on 10-hop Variable Tracking (vs. 75.0% mHC, 33.5% Pythia).
           </li>
         </ul>
 
@@ -177,14 +195,17 @@ Germany:</pre>
 
         <h3 id="sec-1-1">1.1 A Two-Dimensional Information Grid &amp; Residual-Stream Read/Write</h3>
 
-        <div class="fig-grid-2">
-          <div class="fig-frame">
-            <img src="assets/fig01_residual_stream.png" alt="Transformer residual stream read and write diagram" loading="lazy" />
+        <figure class="fig">
+          <div class="fig-grid-2" style="margin: 0;">
+            <div class="fig-frame">
+              <img src="assets/fig01_residual_stream.png" alt="Transformer residual stream read and write diagram" loading="lazy" />
+            </div>
+            <div class="fig-frame">
+              <img src="assets/fig02_virtual_weights.png" alt="Linear read/write operations and virtual weights across layers" loading="lazy" />
+            </div>
           </div>
-          <div class="fig-frame">
-            <img src="assets/fig02_virtual_weights.png" alt="Linear read/write operations and virtual weights across layers" loading="lazy" />
-          </div>
-        </div>
+          <figcaption>Residual-stream read/write decomposition and cross-layer virtual weights. Figures from <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noreferrer">Elhage et al. (2021)</a>.</figcaption>
+        </figure>
 
         <p>
           A Transformer’s information pathway is fundamentally a two-dimensional grid: <strong>Attention</strong> moves information horizontally (across tokens), while the <strong>Residual Stream</strong> moves information vertically (across layers). Let the hidden dimension be \(D\). Each token’s residual stream is a \(D\)-dimensional vector starting at the token embedding \(h^{(0)} = W_E t \in \mathbb{R}^D\). In a standard Pre-RMSNorm architecture, every Attention or FFN sublayer reads from the residual stream via an input projection (\(W_I\)), computes its transformation, and adds the result back via an output projection (\(W_O\)):
@@ -220,7 +241,7 @@ Germany:</pre>
           <div class="fig-frame" style="max-width: 340px;">
             <img src="assets/fig04_traveling_words_diagram.png" alt="Traveling Words conceptual hypersphere diagram" loading="lazy" />
           </div>
-          <figcaption>Conceptual illustration of Traveling Words on the unit hypersphere.</figcaption>
+          <figcaption>Conceptual illustration of Traveling Words on the unit hypersphere. Figure from <a href="https://arxiv.org/abs/2309.07315" target="_blank" rel="noreferrer">Molina (2023)</a>.</figcaption>
         </figure>
 
         <p>
@@ -295,7 +316,7 @@ Germany:</pre>
           <div class="fig-frame" style="max-width: 680px;">
             <img src="assets/fig08_qk_ov_circuits.png" alt="OV and QK circuits diagram" loading="lazy" />
           </div>
-          <figcaption>QK circuits (purple, governing attention routing) and OV circuits (yellow, governing value-to-logit writes).</figcaption>
+          <figcaption>QK circuits (purple, governing attention routing) and OV circuits (yellow, governing value-to-logit writes). Figure from <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noreferrer">Elhage et al. (2021)</a>.</figcaption>
         </figure>
 
         <h3 id="sec-1-4">1.4 Backward Attribution &amp; Circuit Composition: From Berlin to GAR</h3>
@@ -932,6 +953,86 @@ Germany:</pre>
             </li>
           </ul>
         </div>
+
+        <h2 id="references">Figure Credits &amp; References</h2>
+
+        <h3>Figure Credits</h3>
+        <ul class="refs-list">
+          <li>
+            <strong>Residual stream, virtual weights, and QK / OV circuit diagrams (Sections 1.1 &amp; 1.3):</strong>
+            Reproduced from Nelson Elhage et al., <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noreferrer"><em>A Mathematical Framework for Transformer Circuits</em></a> (Anthropic, 2021).
+          </li>
+          <li>
+            <strong>Traveling Words conceptual hypersphere diagram (Section 1.2):</strong>
+            Reproduced from Raul Molina, <a href="https://arxiv.org/abs/2309.07315" target="_blank" rel="noreferrer"><em>Traveling Words: A Geometric Interpretation of Transformers</em></a> (2023).
+          </li>
+          <li>
+            <strong>YaRN training-free length extrapolation comparison (Section 4.5):</strong>
+            Inspired by Yicheng Xia’s finding shared on X, evaluated using YaRN (<a href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noreferrer">Peng et al., 2023</a>) on Pythia-2.8B and LoomPythia-2.8B.
+          </li>
+          <li>
+            <strong>All remaining figures &amp; animations:</strong>
+            Created from our GAR, DCFormer, MUDDFormer, and LoomFormer papers and our open-source <a href="https://github.com/hilbertmeng/traveling-words-circuits" target="_blank" rel="noreferrer"><code>traveling-words-circuits</code></a> companion repository (run on <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M" target="_blank" rel="noreferrer">SmolLM2-360M</a>).
+          </li>
+        </ul>
+
+        <h3>References</h3>
+        <ol class="refs-list">
+          <li>
+            Nelson Elhage, Neel Nanda, Catherine Olsson, Tom Henighan, Nicholas Joseph, Ben Mann, Amanda Askell, Yuntao Bai, Anna Chen, Tom Conerly, Nova DasSarma, Dawn Drain, Deep Ganguli, Zac Hatfield-Dodds, Danny Hernandez, Andy Jones, Jackson Kernion, Liane Lovitt, Kamal Ndousse, Dario Amodei, Tom Brown, Jack Clark, Jared Kaplan, Sam McCandlish, and Chris Olah. <strong>A Mathematical Framework for Transformer Circuits.</strong> <em>Transformer Circuits Thread</em>, 2021. <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noreferrer">transformer-circuits.pub</a>
+          </li>
+          <li>
+            Catherine Olsson, Nelson Elhage, Neel Nanda, Nicholas Joseph, Nova DasSarma, Tom Henighan, Ben Mann, Amanda Askell, Yuntao Bai, Anna Chen, Tom Conerly, Dawn Drain, Deep Ganguli, Zac Hatfield-Dodds, Danny Hernandez, Scott Johnston, Andy Jones, Jackson Kernion, Liane Lovitt, Kamal Ndousse, Dario Amodei, Tom Brown, Jack Clark, Jared Kaplan, Sam McCandlish, and Chris Olah. <strong>In-context Learning and Induction Heads.</strong> <em>Transformer Circuits Thread</em>, 2022. <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html" target="_blank" rel="noreferrer">transformer-circuits.pub</a>
+          </li>
+          <li>
+            Kevin Wang, Alexandre Variengien, Arthur Conmy, Buck Shlegeris, and Jacob Steinhardt. <strong>Interpretability in the Wild: a Circuit for Indirect Object Identification in GPT-2 small.</strong> <em>ICLR</em>, 2023. <a href="https://arxiv.org/abs/2211.00593" target="_blank" rel="noreferrer">arXiv:2211.00593</a>
+          </li>
+          <li>
+            Raul Molina. <strong>Traveling Words: A Geometric Interpretation of Transformers.</strong> 2023. <a href="https://arxiv.org/abs/2309.07315" target="_blank" rel="noreferrer">arXiv:2309.07315</a>
+          </li>
+          <li>
+            Stella Biderman, Hailey Schoelkopf, Quentin Anthony, Herbie Bradley, et al. <strong>Pythia: A Suite for Analyzing Large Language Models Across Training and Scaling.</strong> <em>ICML</em>, 2023. <a href="https://arxiv.org/abs/2304.01373" target="_blank" rel="noreferrer">arXiv:2304.01373</a>
+          </li>
+          <li>
+            Bowen Peng, Jeffrey Quesnelle, Honglu Fan, and Enrico Shippole. <strong>YaRN: Efficient Context Window Extension of Large Language Models.</strong> <em>ICLR</em>, 2024. <a href="https://arxiv.org/abs/2309.00071" target="_blank" rel="noreferrer">arXiv:2309.00071</a>
+          </li>
+          <li>
+            Matteo Pagliardini, Amirkeivan Mohtashami, François Fleuret, and Martin Jaggi. <strong>DenseFormer: Enhancing Information Flow in Transformers via Depth Weighted Averaging.</strong> <em>NeurIPS</em>, 2024. <a href="https://arxiv.org/abs/2402.02622" target="_blank" rel="noreferrer">arXiv:2402.02622</a>
+          </li>
+          <li>
+            Cheng-Ping Hsieh, Simeng Sun, Samuel Kriman, Shantanu Acharya, et al. <strong>RULER: What’s the Real Context Size of Your Long-Context Language Models?</strong> <em>COLM</em>, 2024. <a href="https://arxiv.org/abs/2404.06654" target="_blank" rel="noreferrer">arXiv:2404.06654</a>
+          </li>
+          <li>
+            Da Xiao, Qingye Meng, Shengping Li, and Xingyuan Yuan. <strong>Improving Transformers with Dynamically Composable Multi-Head Attention (DCFormer).</strong> <em>ICML (Oral)</em>, 2024. <a href="https://arxiv.org/abs/2405.08553" target="_blank" rel="noreferrer">arXiv:2405.08553</a>
+          </li>
+          <li>
+            Defa Zhu, Hongzhi Huang, Zihao Huang, Yutao Zeng, et al. <strong>Hyper-Connections.</strong> <em>ICLR</em>, 2025. <a href="https://arxiv.org/abs/2409.19606" target="_blank" rel="noreferrer">arXiv:2409.19606</a>
+          </li>
+          <li>
+            Ruikang Ni, Da Xiao, Qingye Meng, Xiangyu Li, Shihui Zheng, and Hongliang Liang. <strong>Benchmarking and Understanding Compositional Relational Reasoning of LLMs (GAR).</strong> <em>AAAI</em>, 2025. <a href="https://arxiv.org/abs/2412.12841" target="_blank" rel="noreferrer">arXiv:2412.12841</a>
+          </li>
+          <li>
+            Loubna Ben Allal, Anton Lozhkov, Elie Bakouch, Gabriel Martín Blázquez, et al. <strong>SmolLM2: When Smol Goes Big — Data-Centric Training of a Small Language Model.</strong> 2025. <a href="https://arxiv.org/abs/2502.02737" target="_blank" rel="noreferrer">arXiv:2502.02737</a>
+          </li>
+          <li>
+            Mike Heddes, Adel Javanmard, Kyriakos Axiotis, Gang Fu, MohammadHossein Bateni, and Vahab Mirrokni. <strong>DeepCrossAttention: Supercharging Transformer Residual Connections.</strong> <em>ICML</em>, 2025. <a href="https://arxiv.org/abs/2502.06785" target="_blank" rel="noreferrer">arXiv:2502.06785</a>
+          </li>
+          <li>
+            Da Xiao, Qingye Meng, Shengping Li, and Xingyuan Yuan. <strong>MUDDFormer: Breaking Residual Bottlenecks in Transformers via Multiway Dynamic Dense Connections.</strong> <em>ICML</em>, 2025. <a href="https://arxiv.org/abs/2502.12170" target="_blank" rel="noreferrer">arXiv:2502.12170</a>
+          </li>
+          <li>
+            Brian Mak and Jeffrey Flanigan. <strong>Residual Matrix Transformers: Scaling the Size of the Residual Stream.</strong> 2025. <a href="https://arxiv.org/abs/2506.22696" target="_blank" rel="noreferrer">arXiv:2506.22696</a>
+          </li>
+          <li>
+            Zhenda Xie, Yixuan Wei, Huanqi Cao, Chenggang Zhao, et al. <strong>mHC: Manifold-Constrained Hyper-Connections.</strong> 2025. <a href="https://arxiv.org/abs/2512.24880" target="_blank" rel="noreferrer">arXiv:2512.24880</a>
+          </li>
+          <li>
+            Kimi Team, Guangyu Chen, Yu Zhang, Jianlin Su, et al. <strong>Attention Residuals (AttnRes).</strong> 2026. <a href="https://arxiv.org/abs/2603.15031" target="_blank" rel="noreferrer">arXiv:2603.15031</a>
+          </li>
+          <li>
+            Da Xiao, Qingye Meng, et al. <strong>Rewirable Circuits in Transformers with Loom Attention (LoomFormer).</strong> 2026. <a href="https://arxiv.org/abs/2611.30634" target="_blank" rel="noreferrer">arXiv:2611.30634</a>
+          </li>
+        </ol>
       </main>
     </div>
 

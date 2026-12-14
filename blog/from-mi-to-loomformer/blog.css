@@ -319,6 +319,66 @@
   color: var(--accent);
 }
 
+.video-card {
+  margin: 22px 0 26px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px 12px;
+}
+
+.video-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.video-card-head strong {
+  font-family: "Roboto Slab", Georgia, serif;
+  font-size: 14.5px;
+  color: var(--text);
+}
+
+.video-card-head a {
+  font-size: 12.8px;
+}
+
+.video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000000;
+  border: 1px solid var(--border);
+}
+
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.refs-list {
+  font-size: 13.8px;
+  line-height: 1.65;
+  color: var(--muted);
+  padding-left: 22px;
+}
+
+.refs-list li {
+  margin: 6px 0;
+}
+
+.refs-list strong {
+  color: var(--text);
+}
+
 @media (max-width: 960px) {
   .blog-shell {
     grid-template-columns: 1fr;
