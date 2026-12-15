@@ -432,6 +432,10 @@
   color: #fff;
 }
 
+.giscus-wrap {
+  margin-top: 26px;
+}
+
 @media (max-width: 960px) {
   .blog-shell {
     grid-template-columns: 1fr;

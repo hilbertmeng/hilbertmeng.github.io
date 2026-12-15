@@ -1050,6 +1050,7 @@ Germany:</pre>
             <a class="discussion-btn" href="https://github.com/Caiyun-AI/LoomFormer/issues" target="_blank" rel="noreferrer">Code &amp; Issues ↗</a>
           </div>
         </div>
+        <div id="giscus-comments" class="giscus-wrap"></div>
       </main>
     </div>
 
@@ -1059,13 +1060,46 @@ Germany:</pre>
 
     <script>
       const themeToggle = document.querySelector(".theme-toggle");
+      const getGiscusTheme = () => (document.body.classList.contains("dark") ? "dark" : "light");
+      const syncGiscusTheme = () => {
+        const iframe = document.querySelector("iframe.giscus-frame");
+        if (iframe && iframe.contentWindow) {
+          iframe.contentWindow.postMessage(
+            { giscus: { setConfig: { theme: getGiscusTheme() } } },
+            "https://giscus.app"
+          );
+        }
+      };
       if (localStorage.getItem("theme") === "dark") {
         document.body.classList.add("dark");
       }
       themeToggle.addEventListener("click", () => {
         document.body.classList.toggle("dark");
         localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+        syncGiscusTheme();
       });
+
+      // Load Giscus comments with matching initial theme
+      const giscusHost = document.querySelector("#giscus-comments");
+      if (giscusHost) {
+        const s = document.createElement("script");
+        s.src = "https://giscus.app/client.js";
+        s.async = true;
+        s.crossOrigin = "anonymous";
+        s.dataset.repo = "hilbertmeng/hilbertmeng.github.io";
+        s.dataset.repoId = "R_kgDOUHq3Sg";
+        s.dataset.category = "General";
+        s.dataset.categoryId = "DIC_kwDOUHq3Ss4DNis7";
+        s.dataset.mapping = "pathname";
+        s.dataset.strict = "0";
+        s.dataset.reactionsEnabled = "1";
+        s.dataset.emitMetadata = "0";
+        s.dataset.inputPosition = "top";
+        s.dataset.theme = getGiscusTheme();
+        s.dataset.lang = "en";
+        s.dataset.loading = "lazy";
+        giscusHost.appendChild(s);
+      }
       document.querySelector("#year").textContent = new Date().getFullYear();
 
       const progress = document.querySelector(".scroll-progress span");
