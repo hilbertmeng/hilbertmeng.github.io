@@ -77,7 +77,13 @@
             </ul>
           </li>
           <li><a href="#sec-5">5. Discussion: Two Dual Views</a></li>
-          <li><a href="#sec-6">6. Summary &amp; Resources</a></li>
+          <li>
+            <a href="#sec-6">6. Summary &amp; Resources</a>
+            <ul class="toc-sub">
+              <li><a href="#limitations">Limitations</a></li>
+              <li><a href="#open-questions">Open Questions</a></li>
+            </ul>
+          </li>
           <li><a href="#references">Figure Credits &amp; References</a></li>
           <li><a href="#citation">Citation</a></li>
           <li><a href="#discussion">Discussion &amp; Feedback</a></li>
@@ -96,7 +102,7 @@
         <h1>From Mechanistic Interpretability to LoomFormer: Upgrading Transformer Circuits</h1>
 
         <p>
-          In our recent work <strong>LoomFormer</strong>, we took another step toward improving cross-layer connectivity in Transformers: by introducing a <em>matrix residual stream</em>, we enable dynamic cross-layer composition directly at the granularity of individual attention heads. Here I want to share the thinking and the research journey behind it. A “loom” weaves warp and weft threads together; intuitively, in this architecture, attention-head outputs travel more directly and dynamically along both the horizontal (cross-token) and vertical (cross-layer) axes. Why build this? In what follows, I trace our progression from mechanistic interpretability, through intra-layer dynamic composition (<strong>DCFormer</strong>) and multiway cross-layer aggregation (<strong>MUDDFormer</strong>), all the way to head-level explicit dynamic mixing in <strong>LoomFormer</strong>.
+          In our recent work <strong>LoomFormer</strong> (joint work across Beijing University of Posts and Telecommunications [BUPT] and ColorfulClouds Tech / Caiyun-AI), we took another step toward improving cross-layer connectivity in Transformers: by introducing a <em>matrix residual stream</em>, we enable dynamic cross-layer composition directly at the granularity of individual attention heads. Here I share the thinking and research progression behind it. A “loom” weaves warp and weft threads together; intuitively, attention-head outputs travel dynamically along both the horizontal (cross-token) and vertical (cross-layer) axes. In what follows, I trace our progression from mechanistic interpretability, through intra-layer dynamic composition (<strong>DCFormer</strong>) and multiway cross-layer aggregation (<strong>MUDDFormer</strong>), to head-level explicit dynamic mixing in <strong>LoomFormer</strong>.
         </p>
 
         <div class="video-card">
@@ -158,8 +164,8 @@
 
         <div class="callout warn">
           <p>
-            <strong>Long-read note:</strong> If you are primarily interested in LoomFormer itself, feel free to jump straight to
-            <a href="#sec-4">Section 4</a>—though the mechanistic interpretability walkthrough in Section 1 is well worth the detour!
+            <strong>Navigation &amp; visualization note:</strong> If you are primarily interested in LoomFormer itself, feel free to jump straight to
+            <a href="#sec-4">Section 4</a>. The 3D hypersphere animations in Section 1 are meant to build geometric intuition and offer an alternative visual lens on circuits; projecting a 960-dimensional residual stream down to a 3D sphere inevitably discards a large amount of information, so they should be read as an intuition-building aid rather than a substitute for full-dimensional analysis.
           </p>
         </div>
 
@@ -172,7 +178,7 @@
             <strong>Architecture evolution:</strong> Standard Transformers freeze cross-layer virtual weights (\(W_O W_I\)) after training and crowd every head into a single narrow residual stream. Following a circuits perspective, we progressed from <strong>DCFormer</strong> (intra-layer dynamic composition) and <strong>MUDDFormer</strong> (multiway cross-layer aggregation, still at layer granularity) to <strong>LoomFormer</strong>, whose matrix memory stream \(M\) unlocks <strong>per-token, explicit head × QKVO rewiring</strong>.
           </li>
           <li>
-            <strong>Core mechanism (relaying temporary activations):</strong> Rather than mixing post-\(W_O\) “final outputs” already written to the residual stream, LoomFormer relays <strong>Pre-\(W_O\) temporary activations</strong> directly inside \(M\)—replacing static dense products (\(W_i^O W_j^I\)) with lossless, <strong>dynamic scalar handoffs (\(c_{ij} I_d\))</strong> that avoid cumulative distortion across multi-hop chains.
+            <strong>Core mechanism (relaying temporary activations):</strong> Rather than mixing post-\(W_O\) “final outputs” already written to the residual stream, LoomFormer relays <strong>Pre-\(W_O\) temporary activations</strong> directly inside \(M\)—replacing static dense products (\(W_i^O W_j^I\)) with direct, low-distortion <strong>dynamic scalar handoffs (\(c_{ij} I_d\))</strong> that reduce cumulative distortion across multi-hop chains.
           </li>
           <li>
             <strong>Two unifying perspectives:</strong> (1) <strong>Warp–weft isomorphism</strong>—vertical routing mirrors horizontal attention, with the dual-token memory kernel \(M_{[t_2]} M_{[t_1]}^{\top}\) turning a static \(W_{QK}\) into a context-dependent \(W_{QK}^{\mathrm{eff}}\); (2) <strong>Fast-Weights duality</strong>—\(M\) acts as shared projection weights evolving across depth, while each head’s low-dim read port serves as a private “mini residual stream.”
@@ -218,7 +224,10 @@ Germany:</pre>
 
         <div class="math-display">
           \[
-          h^{(L)} = h^{(0)} + \sum_{l=0}^{L-1}\Big(\sum_{h} \operatorname{Attn}^{(l,h)}\big(\tilde{h}^{(l)}\big) + \operatorname{FFN}^{(l)}\big(\tilde{h}^{(l+\frac{1}{2})}\big)\Big), \qquad \text{logits} = W_U\,\operatorname{RMSNorm}(h^{(L)})
+          \begin{aligned}
+          h^{(L)} &= h^{(0)} + \sum_{l=0}^{L-1}\Big(\sum_{h} \operatorname{Attn}^{(l,h)}\big(\tilde{h}^{(l)}\big) + \operatorname{FFN}^{(l)}\big(\tilde{h}^{(l+\frac{1}{2})}\big)\Big), \\
+          \text{logits} &= W_U\,\operatorname{RMSNorm}\big(h^{(L)}\big)
+          \end{aligned}
           \]
         </div>
 
@@ -227,7 +236,7 @@ Germany:</pre>
         </p>
 
         <figure class="fig">
-          <div class="fig-frame">
+          <div class="fig-frame" style="max-width: 640px;">
             <img src="assets/fig03_transformer_flow_focus.gif" alt="Decomposition of the standard residual stream into output neurons" loading="lazy" />
           </div>
           <figcaption>Decomposition of a standard residual stream as a sum of attention-head and MLP output writes.</figcaption>
@@ -288,7 +297,7 @@ Germany:</pre>
         </p>
 
         <p>
-          Overlaying the earlier colons’ trajectories onto the same sphere makes this strikingly clear: the blue, green, and purple curves run nearly parallel because each earlier colon is also predicting its own line’s capital, sitting close together layer by layer. Following the arcs crossing between trajectories reveals how the final colon gathers clues in three stages: first attending to previous colons to align the prompt slot, then reading <code>" Paris"</code> / <code>" Madrid"</code> to absorb the task format, and finally at Layer 26 having <strong>L26H10</strong> pull the decisive KV from <code>"Germany"</code> (attention weight <strong>0.90</strong>)—precisely the knee where the red arc hits the main trajectory and snaps it toward <code>" Berlin"</code>.
+          Overlaying the earlier colons’ trajectories onto the same sphere makes this pattern visible immediately: the blue, green, and purple curves run nearly parallel because each earlier colon is also predicting its own line’s capital, sitting close together layer by layer. Following the arcs crossing between trajectories reveals how the final colon gathers clues in three stages: first attending to previous colons to align the prompt slot, then reading <code>" Paris"</code> / <code>" Madrid"</code> to absorb the task format, and finally at Layer 26 having <strong>L26H10</strong> pull the decisive KV from <code>"Germany"</code> (attention weight <strong>0.90</strong>)—precisely the knee where the red arc hits the main trajectory and snaps it toward <code>" Berlin"</code>.
         </p>
 
         <figure class="fig">
@@ -308,8 +317,10 @@ Germany:</pre>
 
         <div class="math-display">
           \[
-          \text{QK circuit: } W_E^{\top} W_{QK}^{(l,h)} W_E \;\text{ (decides “who to attend to”)}, \qquad
-          \text{OV circuit: } W_U W_{OV}^{(l,h)} W_E \;\text{ (decides “what to move”)}
+          \begin{aligned}
+          \text{QK circuit:}\quad & W_E^{\top} W_{QK}^{(l,h)} W_E \quad\text{(decides “who to attend to”)} \\
+          \text{OV circuit:}\quad & W_U W_{OV}^{(l,h)} W_E \quad\text{(decides “what to move”)}
+          \end{aligned}
           \]
         </div>
 
@@ -358,14 +369,20 @@ Germany:</pre>
         <p><strong>1) QK matching path (3-layer Q/K composition across <code>Madrid → ":" ← Germany ← "\n"</code>):</strong></p>
         <div class="math-display">
           \[
-          s_{17 \to 16}^{(26,10)} \;\supset\; x_{\text{Madrid}}^{\top}\; \underbrace{W_{OV}^{(20,4)\top}}_{\text{Q-attr: task cue}} \; \underbrace{W_{QK}^{(26,10)}}_{\text{L26H10 match}} \; \underbrace{W_{OV}^{(16,7)}}_{\text{K-attr: line-start tag}}\; x_{\text{newline}} \;+\; h_{16}^{(24)\top}\, W_{OV}^{(24,12)\top}\, W_{QK}^{(26,10)}\, \Delta h_{16}^{\text{FFN}_0}
+          \begin{aligned}
+          s_{17 \to 16}^{(26,10)} \;\supset\;\;& x_{\text{Madrid}}^{\top}\, \underbrace{W_{OV}^{(20,4)\top}}_{\text{Q-attr: task cue}} \, \underbrace{W_{QK}^{(26,10)}}_{\text{L26H10 match}} \, \underbrace{W_{OV}^{(16,7)}}_{\text{K-attr: line-start tag}}\, x_{\text{newline}} \\
+          &+\; h_{16}^{(24)\top}\, W_{OV}^{(24,12)\top}\, W_{QK}^{(26,10)}\, \Delta h_{16}^{\text{FFN}_0}
+          \end{aligned}
           \]
         </div>
 
         <p><strong>2) OV write path (once L26H10 matches, it copies <code>Germany</code>’s Value into <code>":"</code> and FFNs amplify it):</strong></p>
         <div class="math-display">
           \[
-          \Delta\text{logit}(\text{Berlin}) \;\supset\; \underbrace{W_{U,\text{Berlin}}}_{\text{O readout}}\; \Big(I + \mathcal{F}_{\text{FFN}}^{(26\text{–}28)}\Big)\; \alpha_{17,16}^{(26,10)}\, \underbrace{W_{OV}^{(26,10)}}_{\text{L26H10 copy}}\; \underbrace{\big(\Delta h_{16}^{\text{FFN}_{21\text{–}23}} + \Delta h_{16}^{\text{FFN}_0}\big)}_{\text{V-attr: pre-written Germany knowledge}}
+          \begin{aligned}
+          \Delta\text{logit}(\text{Berlin}) \;\supset\;\;& \underbrace{W_{U,\text{Berlin}}}_{\text{O readout}}\, \Big(I + \mathcal{F}_{\text{FFN}}^{(26\text{–}28)}\Big)\, \alpha_{17,16}^{(26,10)}\, \underbrace{W_{OV}^{(26,10)}}_{\text{L26H10 copy}} \\
+          &\times\; \underbrace{\big(\Delta h_{16}^{\text{FFN}_{21\text{–}23}} + \Delta h_{16}^{\text{FFN}_0}\big)}_{\text{V-attr: pre-written Germany knowledge}}
+          \end{aligned}
           \]
         </div>
 
@@ -433,8 +450,10 @@ Germany:</pre>
 
         <div class="math-display">
           \[
-          A' = \operatorname{Compose}_{\text{post}}\!\Big(\operatorname{Softmax}\big(\operatorname{Compose}_{\text{pre}}(S;\, Q, K)\big);\, Q, K\Big), \qquad
-          \operatorname{Compose}(M)_{:,i,j} = \big(W_b + W_{\text{dyn}}(q_i, k_j)\big)\, M_{:,i,j}
+          \begin{aligned}
+          A' &= \operatorname{Compose}_{\text{post}}\!\Big(\operatorname{Softmax}\big(\operatorname{Compose}_{\text{pre}}(S;\, Q, K)\big);\, Q, K\Big), \\
+          \operatorname{Compose}(M)_{:,i,j} &= \big(W_b + W_{\text{dyn}}(q_i, k_j)\big)\, M_{:,i,j}
+          \end{aligned}
           \]
         </div>
 
@@ -456,7 +475,7 @@ Germany:</pre>
         <!-- ==================== SECTION 3 ==================== -->
         <h2 id="sec-3">3. Cross-Layer Implicit Dynamic Head Mixing (MUDDFormer)</h2>
         <p>
-          When DenseFormer came out in 2024, we reproduced it and confirmed that dense cross-layer connections genuinely help. Extending our DCFormer intuition, we tried two directions. First, making the cross-layer combination weights input-dependent instead of static (<strong>DynamicDense</strong>). Second, an internal prototype that compressed and wired attention heads directly across layers (<strong>DynamicHeadDense</strong>). DynamicHeadDense clearly outperformed DynamicDense, but its memory and compute footprint was not yet practical. So we asked the reverse question: <em>where does DynamicHeadDense’s gain actually come from, and which part can we capture much more cheaply?</em> Systematic ablations revealed a key reason: each attention block needs <strong>separate dynamic cross-layer mixtures for its different input pathways</strong>. Building on DynamicDense, we split the input stream into four independent pathways—<strong>Q, K, V, and Residual (R)</strong>—giving <strong>Multiway Dynamic Dense (MUDD)</strong> connections:
+          When DenseFormer came out in 2024, we reproduced it and found that dense cross-layer connections help. Extending our DCFormer intuition, we tried two directions. First, making the cross-layer combination weights input-dependent instead of static (<strong>DynamicDense</strong>). Second, an internal prototype that compressed and wired attention heads directly across layers (<strong>DynamicHeadDense</strong>). DynamicHeadDense outperformed DynamicDense in our tests, but its memory and compute footprint was not yet practical. So we asked the reverse question: <em>where does DynamicHeadDense’s gain actually come from, and which part can we capture much more cheaply?</em> Systematic ablations revealed a key reason: each attention block needs <strong>separate dynamic cross-layer mixtures for its different input pathways</strong>. Building on DynamicDense, we split the input stream into four independent pathways—<strong>Q, K, V, and Residual (R)</strong>—giving <strong>Multiway Dynamic Dense (MUDD)</strong> connections:
         </p>
 
         <div class="math-display">
@@ -466,7 +485,7 @@ Germany:</pre>
         </div>
 
         <p>
-          Here \(h^{(j)}\) is the residual output of layer \(j\), and a lightweight gating network generates per-token dynamic weights \(a_{l,:}^{(s)}(h^{(l)}) \in \mathbb{R}^{l+1}\) from the current state \(h^{(l)}\). The layer then computes attention using \(\bar{h}^{(l,Q)},\, \bar{h}^{(l,K)},\, \bar{h}^{(l,V)}\) and writes its output back onto the separate residual path \(\bar{h}^{(l,R)}\). Looking back, this multiway design grew straight out of our earlier Q / K / V cross-layer attribution findings (e.g., Q needing features from Layer 5 while K needs features from Layer 2). It became one of the signature ideas of <strong>MUDDFormer (ICML 2025)</strong>—converging independently with Google’s DeepCrossAttention (ICML 2025) and echoed in later multiway designs such as Inkling 2.
+          Here \(h^{(j)}\) is the residual output of layer \(j\), and a lightweight gating network generates per-token dynamic weights \(a_{l,:}^{(s)}(h^{(l)}) \in \mathbb{R}^{l+1}\) from the current state \(h^{(l)}\). The layer then computes attention using \(\bar{h}^{(l,Q)},\, \bar{h}^{(l,K)},\, \bar{h}^{(l,V)}\) and writes its output back onto the separate residual path \(\bar{h}^{(l,R)}\). Looking back, this multiway design grew straight out of our earlier Q / K / V cross-layer attribution findings (e.g., Q needing features from Layer 5 while K needs features from Layer 2). This became the core mechanism of <strong>MUDDFormer (ICML 2025)</strong>—converging independently with Google’s DeepCrossAttention (ICML 2025) and echoed in later multiway designs such as Inkling 2.
         </p>
 
         <figure class="fig">
@@ -481,7 +500,7 @@ Germany:</pre>
         </p>
 
         <figure class="fig">
-          <div class="fig-frame" style="max-width: 580px;">
+          <div class="fig-frame" style="max-width: 540px;">
             <img src="assets/fig15_mudd_vcomp.png" alt="Transformer vs MUDDFormer V-composition circuit comparison" loading="lazy" />
           </div>
           <figcaption>V-composition pathways in a standard Transformer (coupled through the shared residual stream) vs. MUDDFormer (decoupled direct Value routing).</figcaption>
@@ -522,7 +541,7 @@ Germany:</pre>
         </p>
 
         <p>
-          First, look at what this unlocks on the exact same Layer 5 H1 / H3 example with the same downstream Query:
+          First, look at what this changes on the exact same Layer 5 H1 / H3 example with the same downstream Query:
         </p>
 
         <figure class="fig">
@@ -566,30 +585,32 @@ Germany:</pre>
 
         <div class="math-display">
           \[
-          \text{Vector stream (static matrix ports):}\; u_j = x W_j^I,\;\; \Delta x = o_i W_i^O
-          \quad\Longleftrightarrow\quad
-          \text{Matrix stream (dynamic vector ports):}\; u_j = q_j^m M,\;\; \Delta M = k_i^m \otimes o_i
+          \begin{aligned}
+          \text{Vector stream (static matrix ports):}\quad & u_j = x W_j^I,\;\; \Delta x = o_i W_i^O \\
+          \text{Matrix stream (dynamic vector ports):}\quad & u_j = q_j^m M,\;\; \Delta M = k_i^m \otimes o_i
+          \end{aligned}
           \]
         </div>
 
         <p>
-          In the vector stream, ports are huge \(D \times d\) matrices and must stay static. In the matrix stream, ports shrink to tiny \(d_k\)-dimensional write keys \(k_i^m\) and read queries \(q_{j,s}^m\)—light enough to be <strong>generated dynamically per token</strong> from the vector stream \(x\). Comparing the single-edge cross-layer transfer operator from writer head \(i\) to reader head \(j\) lays bare the core trade-off:
+          In the vector stream, ports are large \(D \times d\) matrices and stay static. In the matrix stream, ports shrink to compact \(d_k\)-dimensional write keys \(k_i^m\) and read queries \(q_{j,s}^m\)—light enough to be <strong>generated dynamically per token</strong> from the vector stream \(x\). Comparing the single-edge cross-layer transfer operator from writer head \(i\) to reader head \(j\) lays bare the core trade-off:
         </p>
 
         <div class="math-display">
           \[
-          \text{Standard Transformer:}\; u_j^{(s)} \supset o_i \cdot \underbrace{\big(W_i^O W_j^s\big)}_{\text{static } d \times d \text{ dense matrix}}
-          \qquad\text{vs.}\qquad
-          \text{LoomFormer:}\; u_j^{(s)} \supset o_i \cdot \underbrace{\big(\langle q_{j,s}^m(x),\, k_i^m(x) \rangle \cdot I_d\big)}_{\text{dynamic scalar } \times\, I_d}
+          \begin{aligned}
+          \text{Standard Transformer:}\quad & u_j^{(s)} \supset o_i \cdot \underbrace{\big(W_i^O W_j^s\big)}_{\text{static } d \times d \text{ dense matrix}} \\
+          \text{LoomFormer:}\quad & u_j^{(s)} \supset o_i \cdot \underbrace{\big(\langle q_{j,s}^m(x),\, k_i^m(x) \rangle \cdot I_d\big)}_{\text{dynamic scalar } \times\, I_d}
+          \end{aligned}
           \]
         </div>
 
         <p>
-          Of course, a standard Transformer’s attention weights vary across tokens; what stays frozen is the \(d \times d\) cross-layer projection between any two heads, which rotates, scales, and mixes dimensions statically. LoomFormer’s direct memory path keeps the identity \(I_d\) intact and makes the scalar coefficient \(\langle q_{j,s}^m(x), k_i^m(x) \rangle\) vary per token (while cross-dimensional nonlinear remixing is handled by the parallel vector path \(o_i \xrightarrow{W^O} x \xrightarrow{\mathrm{FFN}_M} M\)). As illustrated below, this breaks the classic “sparse = disconnected, dense = interference” dilemma: every token dynamically hooks the writers and readers it needs onto shared memory slots on the fly.
+          Of course, a standard Transformer’s attention weights vary across tokens; what stays frozen is the \(d \times d\) cross-layer projection between any two heads, which rotates, scales, and mixes dimensions statically. LoomFormer’s direct memory path keeps the identity \(I_d\) intact and makes the scalar coefficient \(\langle q_{j,s}^m(x), k_i^m(x) \rangle\) vary per token (while cross-dimensional nonlinear remixing is handled by the parallel vector path \(o_i \xrightarrow{W^O} x \xrightarrow{\mathrm{FFN}_M} M\)). As illustrated below, this eases the classic “sparse = disconnected, dense = interference” trade-off: each token can dynamically route writers and readers onto shared memory slots on the fly.
         </p>
 
         <figure class="fig">
-          <div class="fig-frame" style="max-width: 720px;">
+          <div class="fig-frame" style="max-width: 540px;">
             <img src="assets/fig18_loomformer_weave.gif" alt="Sparse vs dense virtual weights vs LoomFormer rewritable ports" loading="lazy" />
           </div>
           <figcaption>Standard Transformers lock writer–reader subspaces during training (forcing a trade-off between broken chains and interference); LoomFormer dynamically rewires ports per token.</figcaption>
@@ -621,20 +642,21 @@ Germany:</pre>
             <strong>Port Modules (<code>MRead</code> &amp; <code>MWrite</code>):</strong> The vector stream \(x\) first passes through shared low-rank projections \(x^r = \operatorname{GELU}(x W_1^R)\) and \(x^w = \operatorname{GELU}(x W_1^W)\) (the red and blue trapezoids), which generate normalized slot directions (“which slots to read/write”) paired with scalar sigmoid gates \(\sigma(\cdot)\) (“how much to read/write”):
             <div class="math-display">
               \[
-              q^m = \operatorname{RMSNorm}(x^r W_2^R) \odot \sigma(x W_g^R) + \bar{q} \odot \sigma(x W_{\bar{g}}^R),\;\; u = q^m M;
-              \qquad
-              k^m = \operatorname{RMSNorm}(x^w W_2^W) \odot \sigma(x W_g^W),\;\; \Delta M = k^m \otimes o
+              \begin{aligned}
+              q^m &= \operatorname{RMSNorm}(x^r W_2^R) \odot \sigma(x W_g^R) + \bar{q} \odot \sigma(x W_{\bar{g}}^R), & u &= q^m M, \\
+              k^m &= \operatorname{RMSNorm}(x^w W_2^W) \odot \sigma(x W_g^W), & \Delta M &= k^m \otimes o
+              \end{aligned}
               \]
             </div>
             <figure class="fig">
-              <div class="fig-frame" style="max-width: 560px;">
+              <div class="fig-frame" style="max-width: 520px;">
                 <img src="assets/fig20_loommha_flow.gif" alt="LoomMHA sublayer information flow animation" loading="lazy" />
               </div>
               <figcaption>Dataflow inside a LoomMHA sublayer: 4-way MRead from \(M\), concatenation with vector-stream RoPE components, strictly causal attention, and dual updates to \(x\) and \(M\).</figcaption>
             </figure>
           </li>
           <li>
-            <strong>LoomMHA Sublayer (the vertical-horizontal “loom”):</strong> First, <code>MShift</code> mixes the current token’s memory with the previous token’s memory via a gated shift, followed by <code>MNorm</code> to produce \(\widetilde{M}\). Next, each head runs <strong>4 independent red <code>MRead</code> ports</strong> (\(\mathrm{MR}^Q / \mathrm{MR}^K / \mathrm{MR}^V / \mathrm{MR}^O\)—pushing Section 3’s four-way decoupling to <strong>head × QKVO</strong> granularity) to read content vectors \(\tilde{q}, \tilde{k}, v\) plus a current-token bypass \(o^m\). The vector stream only projects lightweight \(d/4\)-dimensional positional components via \(W^Q, W^K\), applies <strong>RoPE</strong>, and concatenates them with \(\tilde{q}, \tilde{k}\) to form the final \(q, k\) (largely eliminating giant static \(W_{QKV}\) projections so <strong>content flows through \(M\) and position flows through \(x\)</strong>). Strictly causal horizontal attention (excluding the current token itself) then produces \(o_i = o_i^m + \operatorname{Attention}(q_i, k_i, v_i)\). Finally, head outputs both project via \(W^O\) back into \(\Delta x\) and pass through RMSNorm and blue \(\mathrm{MW}^{\mathrm{attn}}\) back into \(\Delta M\). Note the extra cross-layer O-bypass \(o^m\), which lets content flow across depth without passing through attention—and proves vital in ablations.
+            <strong>LoomMHA Sublayer (the vertical-horizontal “loom”):</strong> First, <code>MShift</code> mixes the current token’s memory with the previous token’s memory via a gated shift, followed by <code>MNorm</code> to produce \(\widetilde{M}\). Next, each head runs <strong>4 independent red <code>MRead</code> ports</strong> (\(\mathrm{MR}^Q / \mathrm{MR}^K / \mathrm{MR}^V / \mathrm{MR}^O\)—pushing Section 3’s four-way decoupling to <strong>head × QKVO</strong> granularity) to read content vectors \(\tilde{q}, \tilde{k}, v\) plus a current-token bypass \(o^m\). The vector stream only projects lightweight \(d/4\)-dimensional positional components via \(W^Q, W^K\), applies <strong>RoPE</strong>, and concatenates them with \(\tilde{q}, \tilde{k}\) to form the final \(q, k\) (largely replacing standard static \(W_{QKV}\) projections so <strong>content flows through \(M\) and position flows through \(x\)</strong>). Strictly causal horizontal attention (excluding the current token itself) then produces \(o_i = o_i^m + \operatorname{Attention}(q_i, k_i, v_i)\). Finally, head outputs both project via \(W^O\) back into \(\Delta x\) and pass through RMSNorm and blue \(\mathrm{MW}^{\mathrm{attn}}\) back into \(\Delta M\). Note the extra cross-layer O-bypass \(o^m\), which lets content flow across depth without passing through attention—and turns out to matter significantly in ablations.
           </li>
           <li>
             <strong>FFN Sublayer with <code>MWrite</code>:</strong> Alongside the standard \(\mathrm{FFN}_x\) updating \(\Delta x\), a smaller \(\mathrm{FFN}_M\) produces a vector split into \(n\) chunks and written into \(\Delta M\) via \(\mathrm{MW}^{\mathrm{ffn}}\) (the sole channel for vector-stream content to enter \(M\) after the embedding layer). Because \(M\) mostly accumulates raw attention-head outputs, a dedicated \(\mathrm{FFN}_M\) provides nonlinear recombination inside matrix memory, complementing pure linear mixing.
@@ -653,7 +675,7 @@ Germany:</pre>
         </ul>
 
         <figure class="fig">
-          <div class="fig-frame" style="max-width: 620px;">
+          <div class="fig-frame" style="max-width: 580px;">
             <img src="assets/fig21_scaling_law.png" alt="Pile validation loss scaling curves" loading="lazy" />
           </div>
           <figcaption>Pile validation loss vs. training compute (total parameters × training tokens).</figcaption>
@@ -663,7 +685,7 @@ Germany:</pre>
           <li>
             <strong>300B Pretraining (Figure below):</strong> Trained on 300B tokens, <strong>LoomPythia-2.8B</strong> matches <strong>Pythia-12B</strong> on 0-shot average accuracy across 10 downstream tasks (<strong>59.9%</strong>), beats <strong>Pythia-12B</strong> on 5-shot average accuracy (<strong>61.6%</strong> vs. <strong>60.8%</strong>)—matching roughly <strong>4.9× compute</strong> of the Pythia baseline—and achieves the best out-of-distribution perplexity on FLAN (<strong>6.94</strong>), which covers instructions and chain-of-thought data.
             <figure class="fig">
-              <div class="fig-frame" style="max-width: 620px;">
+              <div class="fig-frame" style="max-width: 580px;">
                 <img src="assets/fig22_pythia_300b.png" alt="LoomPythia-2.8B vs Pythia scaling on 10 downstream tasks" loading="lazy" />
               </div>
               <figcaption>Average downstream accuracy across 10 benchmarks vs. training compute: LoomPythia-2.8B matches ~4.9× compute of Pythia.</figcaption>
@@ -738,7 +760,7 @@ Germany:</pre>
         </p>
 
         <figure class="fig">
-          <div class="fig-frame" style="max-width: 560px;">
+          <div class="fig-frame" style="max-width: 500px;">
             <img src="assets/fig23_ablation_table.png" alt="LoomFormer Medium-scale ablation table" loading="lazy" />
           </div>
           <figcaption>Parameter-matched ablations of LoomFormer at Medium scale (432M parameters, 7B tokens).</figcaption>
@@ -746,22 +768,22 @@ Germany:</pre>
 
         <ul>
           <li>
-            <strong>Dynamic rewiring vs. static dual-stream backbone (~50/50 split; reads matter more):</strong> Freezing write keys \(k^m\) retains <strong>90.3%</strong> of the gain, whereas freezing read queries \(q^m\) drops it to <strong>75.4%</strong>; freezing both drops it to <strong>56.0%</strong>. The head-level dual-stream backbone and per-token dynamic rewiring contribute roughly half each, and while write slots can stay relatively stable, per-token dynamic selection on the read side is essential.
+            <strong>Dynamic rewiring vs. static dual-stream backbone (~50/50 split; reads matter more):</strong> Freezing write keys \(k^m\) retains <strong>90.3%</strong> of the gain, whereas freezing read queries \(q^m\) drops it to <strong>75.4%</strong>; freezing both drops it to <strong>56.0%</strong>. The head-level dual-stream backbone and per-token dynamic rewiring contribute roughly half each, and while write slots can stay relatively stable, per-token dynamic selection on the read side is a major contributor.
           </li>
           <li>
             <strong>Port normalization &amp; gating (Norm controls direction, Gate controls magnitude):</strong> Removing dynamic gates (<strong>93.7%</strong>) or port RMSNorm (<strong>87.1%</strong>) alone hurts performance; decoupling RMSNorm (slot direction) from scalar gates (read/write strength) works best.
           </li>
           <li>
-            <strong>Sublayer roles (\(\mathrm{FFN}_M\) and bypass \(o^m\) matter most):</strong> Removing \(\mathrm{FFN}_M\) writes causes the sharpest drop (<strong>80.7%</strong> retained), since it is the only path feeding vector-stream features into \(M\) after embedding; next is removing the output bypass \(o^m\) and restoring self-attention (<strong>81.8%</strong>). Moving RoPE from the vector-stream \(xW^{Q,K}\) branch onto matrix-stream readouts (<strong>88.7%</strong>) also degrades loss, confirming the value of separating positional routing from content memory. Removing MShift has the smallest impact (<strong>94.2%</strong>).
+            <strong>Sublayer roles (\(\mathrm{FFN}_M\) and bypass \(o^m\) matter most):</strong> Removing \(\mathrm{FFN}_M\) writes causes the sharpest drop (<strong>80.7%</strong> retained), since it is the only path feeding vector-stream features into \(M\) after embedding; next is removing the output bypass \(o^m\) and restoring self-attention (<strong>81.8%</strong>). Moving RoPE from the vector-stream \(xW^{Q,K}\) branch onto matrix-stream readouts (<strong>88.7%</strong>) also degrades loss, suggesting value in separating positional routing from content memory. Removing MShift has the smallest impact (<strong>94.2%</strong>).
           </li>
           <li>
-            <strong>Memory capacity \(d_k\) (gains do not come from brute-force state size):</strong> Sweeping slot count on Medium (18 layers, \(n=16\)), loss drops sharply from \(d_k = 16 \to 32\) (2.293 → 2.266) and quickly saturates thereafter (2.262 at \(d_k=48\), 2.259 at \(d_k=64\)), placing our default \(d_k = 2n = 32\) right at the efficiency knee. Even compressed down to \(d_k=16\) (total dual-stream state only <strong>2D</strong>), LoomFormer (2.293) still handily beats DHC with <strong>4D</strong> state (2.389) and MUDDFormer with ~<strong>9D</strong> average state (2.357)—head-level dynamic rewiring dramatically raises memory efficiency per dimension.
+            <strong>Memory capacity \(d_k\) (gains do not come from brute-force state size):</strong> Sweeping slot count on Medium (18 layers, \(n=16\)), loss drops sharply from \(d_k = 16 \to 32\) (2.293 → 2.266) and quickly saturates thereafter (2.262 at \(d_k=48\), 2.259 at \(d_k=64\)), placing our default \(d_k = 2n = 32\) right at the efficiency knee. Even compressed down to \(d_k=16\) (total dual-stream state only <strong>2D</strong>), LoomFormer (2.293) still outperforms DHC with <strong>4D</strong> state (2.389) and MUDDFormer with ~<strong>9D</strong> average state (2.357), pointing to stronger utilization per state dimension rather than sheer state size.
           </li>
         </ul>
 
-        <h3 id="sec-4-5">4.5 Mechanistic Analysis: Liberating Deep Heads &amp; Per-Token Circuit Rewiring</h3>
+        <h3 id="sec-4-5">4.5 Mechanistic Analysis: Deep-Layer Head Activity &amp; Per-Token Circuit Rewiring</h3>
         <p>
-          Did trained LoomFormer models actually learn what we designed them for? Mechanistic inspection confirms that they genuinely learn <strong>per-token dynamic circuit rewiring</strong>: the token-centered dynamic wiring matrix reaches an effective rank up to <strong>41.0</strong> (compared to a hard upper bound of 1 for standard Transformers / mHC and 3 for MUDDFormer), and over half of the primary writers selected by a single head’s Q, K, V, and O read ports differ from one another. Meanwhile, deep layers (L17–L32; 1-based indexing matching the figures below) are no longer forced to park idly on attention sinks: the share of active non-sink heads jumps from <strong>22.9%</strong> in Pythia-2.8B (and 17.7% in mHC) to <strong>74.4%</strong> (with a 32-layer average of <strong>76.7%</strong>, shown in panel c).
+          Did trained LoomFormer models actually learn what we designed them for? Mechanistic inspection indicates that they do learn <strong>per-token dynamic circuit rewiring</strong>: the token-centered dynamic wiring matrix reaches an effective rank up to <strong>41.0</strong> (compared to a hard upper bound of 1 for standard Transformers / mHC and 3 for MUDDFormer), and over half of the primary writers selected by a single head’s Q, K, V, and O read ports differ from one another. Meanwhile, deep layers (L17–L32; 1-based indexing matching the figures below) spend far less of their attention budget on attention sinks: the share of non-sink heads rises from <strong>22.9%</strong> in Pythia-2.8B (and 17.7% in mHC) to <strong>74.4%</strong> (with a 32-layer average of <strong>76.7%</strong>, shown in panel c).
         </p>
 
         <figure class="fig">
@@ -772,7 +794,7 @@ Germany:</pre>
         </figure>
 
         <p>
-          Returning to our running capital-city example (<code>"France: Paris / … / Spain: Madrid / Germany:"</code> → <code>" Berlin"</code>), the animation below tracks <strong>Layer 19 of LoomPythia-2.8B</strong> switching its live circuit wiring between two adjacent tokens. On <code>"Germany"</code>, L13.H11 feeds Key reads while L13.H12 feeds Value and bypass reads; the instant the model steps onto <code>":"</code>, those L13 writers switch off and the Query read ports snap onto L18.H25 / L15.H32 / L14.H01 to look back at <code>"Germany"</code> and the example capitals. Freezing only Layer 19’s dynamic read ports at <code>":"</code> to their values from <code>"Germany"</code> drops the predicted probability of <code>" Berlin"</code> from <strong>0.65</strong> to <strong>0.54</strong> (and freezing all layers drops it to <strong>0.41</strong>), confirming that adjacent-token rewiring directly drives inference.
+          Returning to our running capital-city example (<code>"France: Paris / … / Spain: Madrid / Germany:"</code> → <code>" Berlin"</code>), the animation below tracks <strong>Layer 19 of LoomPythia-2.8B</strong> switching its live circuit wiring between two adjacent tokens. On <code>"Germany"</code>, L13.H11 feeds Key reads while L13.H12 feeds Value and bypass reads; the instant the model steps onto <code>":"</code>, those L13 writers switch off and the Query read ports snap onto L18.H25 / L15.H32 / L14.H01 to look back at <code>"Germany"</code> and the example capitals. Freezing only Layer 19’s dynamic read ports at <code>":"</code> to their values from <code>"Germany"</code> drops the predicted probability of <code>" Berlin"</code> from <strong>0.65</strong> to <strong>0.54</strong> (and freezing all layers drops it to <strong>0.41</strong>), indicating that adjacent-token rewiring plays a direct causal role in this prediction.
         </p>
 
         <figure class="fig">
@@ -783,7 +805,7 @@ Germany:</pre>
         </figure>
 
         <p>
-          Furthermore, under training-free length extrapolation with YaRN, LoomPythia-2.8B holds a striking advantage over Pythia-2.8B (hat tip to Yicheng Xia for sharing this finding on X). Follow-up inspection revealed two reasons: first, LoomPythia maintains a much higher active-head ratio and relies far less on attention sinks; second, even when sinks do appear, LoomPythia tends to anchor on semantically meaningful delimiters (such as <code>"."</code>, <code>"\n"</code>, or <code>"&lt;EOS&gt;"</code>) rather than depending heavily on the very first token as Pythia does.
+          Furthermore, under training-free length extrapolation with YaRN, LoomPythia-2.8B extrapolates noticeably more cleanly than Pythia-2.8B (hat tip to Yicheng Xia for sharing this finding on X). Follow-up inspection revealed two reasons: first, LoomPythia maintains a much higher active-head ratio and relies far less on attention sinks; second, even when sinks do appear, LoomPythia tends to anchor on semantically meaningful delimiters (such as <code>"."</code>, <code>"\n"</code>, or <code>"&lt;EOS&gt;"</code>) rather than depending heavily on the very first token as Pythia does.
         </p>
 
         <figure class="fig">
@@ -793,7 +815,7 @@ Germany:</pre>
           <figcaption>Training-free YaRN context-length extrapolation (2K → 16K): LoomPythia-2.8B stays flat in perplexity and at 100% passkey retrieval where Pythia-2.8B collapses.</figcaption>
         </figure>
 
-        <p><strong>Empirical Long-Chain OV Circuit Comparison: Why Loom Beats mHC on a 10-Hop Relay</strong></p>
+        <p><strong>Comparing Long-Chain OV Relays: LoomFormer vs. mHC on a 10-Hop Task</strong></p>
         <p>
           Does head-level dynamic rewiring actually help compose long circuits? We stretched the dependency chain in RULER’s Variable Tracking task: starting from <code>A0 = 12345</code>, followed by <code>A1 = A0</code>, <code>A2 = A1</code>, …, up to <code>A10 = A9</code> with distractor text interleaved in between. Which variables hold the value <code>12345</code>? Scanning the prompt for the number only finds <code>A0</code>; recovering the rest requires following ten consecutive assignments—like a ten-person game of telephone.
         </p>
@@ -835,16 +857,16 @@ Germany:</pre>
         </figure>
 
         <p>
-          <strong>Causal verification</strong> makes the gap unmistakable: back on the 10-hop task above, after ablating horizontal relays across all 1,024 heads (32 layers × 32 heads) of the 2.8B models, restoring just the top 96 attribution-located heads (&lt;10%) rescues LoomPythia’s variable recall to <strong>84.5%</strong>, whereas the exact same intervention on mHC-Pythia reaches only <strong>7.2%</strong>.
+          <strong>Causal verification</strong> shows a clear gap on the 10-hop task above: after ablating horizontal relays across all 1,024 heads (32 layers × 32 heads) of the 2.8B models, restoring just the top 96 attribution-located heads (&lt;10%) rescues LoomPythia’s variable recall to <strong>84.5%</strong>, whereas the exact same intervention on mHC-Pythia reaches only <strong>7.2%</strong>.
         </p>
 
         <p>This controlled comparison brings both of LoomFormer’s core strengths into focus at once:</p>
         <ul>
           <li>
-            <strong>Mixing directly in head-level “working variables” (matrix stream \(M\)) avoids multi-hop matrix-product distortion:</strong> Keeping each hop’s output \(o_i\) inside the \(d\)-dimensional working space (applying \(W_O^{\text{final}}\) only at the end to write back into \(x\)) completely sidesteps the repeated static “\(W_O \to \mathrm{LN} \to W_V\)” dense matrix multiplications forced on every hop of standard Transformers and mHC.
+            <strong>Mixing directly in head-level “working variables” (matrix stream \(M\)) avoids multi-hop matrix-product distortion:</strong> Keeping each hop’s output \(o_i\) inside the \(d\)-dimensional working space (applying \(W_O^{\text{final}}\) only at the end to write back into \(x\)) avoids the repeated static “\(W_O \to \mathrm{LN} \to W_V\)” dense matrix multiplications forced on every hop of standard Transformers and mHC.
           </li>
           <li>
-            <strong>Per-token head-level dynamic mixing:</strong> Each cross-layer handoff is modulated on the fly by a signed scalar \(c_{ij}\) computed from the current token’s read/write ports—positive or negative, capable of both lossless forwarding and sign-cancellation interference suppression.
+            <strong>Per-token head-level dynamic mixing:</strong> Each cross-layer handoff is modulated on the fly by a signed scalar \(c_{ij}\) computed from the current token’s read/write ports—positive or negative, supporting both direct forwarding and sign-cancellation interference suppression.
           </li>
         </ul>
 
@@ -853,20 +875,20 @@ Germany:</pre>
 
         <h3>Perspective 1 · Circuit-Level View: Horizontal–Vertical QK Isomorphism &amp; Dynamic \(W_{QK}^{\text{eff}}\)</h3>
         <p>
-          Ignoring low-rank and gating details and abbreviating the vector-stream-to-port maps as \(W_{\text{port}}^W,\; W_{\text{port}}^R \in \mathbb{R}^{D \times d_k}\), the routing scalar \(c_{ij} = \langle q_j^m,\, k_i^m \rangle\) pairing a write at layer \(l_1\) with a read at layer \(l_2\) is literally a <strong>“vertical QK match”</strong>—algebraically isomorphic to horizontal attention, replacing the static \(W_i^O W_j^I\) product of standard Transformers with a dynamic \(c_{ij} \cdot I_d\):
+          Ignoring low-rank and gating details and abbreviating the vector-stream-to-port maps as \(W_{\text{port}}^W,\; W_{\text{port}}^R \in \mathbb{R}^{D \times d_k}\), the routing scalar \(c_{ij} = \langle q_j^m,\, k_i^m \rangle\) pairing a write at layer \(l_1\) with a read at layer \(l_2\) acts as a <strong>“vertical QK match”</strong>—algebraically isomorphic to horizontal attention, replacing the static \(W_i^O W_j^I\) product of standard Transformers with a dynamic \(c_{ij} \cdot I_d\):
         </p>
 
         <div class="math-display">
           \[
-          \text{Horizontal (cross-token):}\; \alpha_{t_2,t_1} \sim x_{[t_2]}\,(W_Q W_K^{\top})\,x_{[t_1]}^{\top} \;\longrightarrow\; \alpha_{t_2,t_1}\cdot v_{t_1}
-          \]
-          \[
-          \text{Vertical (cross-layer):}\; c_{ij} \sim x^{(l_2)}\,\big(W_{\text{port}}^R W_{\text{port}}^{W\top}\big)\,(x^{(l_1)})^{\top} \;\longrightarrow\; o_i \cdot \underbrace{\big(c_{ij}\cdot I_d\big)}_{\text{replaces static } W_i^O W_j^I}
+          \begin{aligned}
+          \text{Horizontal:}\quad & \alpha_{t_2,t_1} \sim x_{[t_2]}\,(W_Q W_K^{\top})\,x_{[t_1]}^{\top} \;\longrightarrow\; \alpha_{t_2,t_1}\cdot v_{t_1} \\
+          \text{Vertical:}\quad & c_{ij} \sim x^{(l_2)}\,\big(W_{\text{port}}^R W_{\text{port}}^{W\top}\big)\,(x^{(l_1)})^{\top} \;\longrightarrow\; o_i \cdot \underbrace{\big(c_{ij}\cdot I_d\big)}_{\text{replaces static } W_i^O W_j^I}
+          \end{aligned}
           \]
         </div>
 
         <p>
-          Horizontal and vertical attention weave the Transformer into a genuinely warp-and-weft dynamic routing fabric.
+          Horizontal and vertical attention give the Transformer a two-dimensional (cross-token and cross-layer) dynamic routing structure.
         </p>
 
         <p>
@@ -875,42 +897,43 @@ Germany:</pre>
 
         <div class="math-display">
           \[
-          \text{Standard Transformer:}\; s_{t_2 \to t_1}^{\text{Tfm}} = x_{[t_2]}\,\Big(W_j^Q\,\mathbf{I_d}\,W_j^{K\top}\Big)\,x_{[t_1]}^{\top}
-          \qquad\text{vs.}\qquad
-          \text{LoomFormer:}\; s_{t_2 \to t_1}^{\text{Loom}} = x_{[t_2]}\,\underbrace{\Big(W_{\text{port}}^{R,(j,Q)}\,\big(\mathbf{M_{[t_2]} M_{[t_1]}^{\top}}\big)\,W_{\text{port}}^{R,(j,K)\top}\Big)}_{\text{data-dependent dynamic } W_{QK}^{\text{eff}}(t_2, t_1)}\,x_{[t_1]}^{\top}
+          \begin{aligned}
+          \text{Standard:}\quad & s_{t_2 \to t_1}^{\text{Tfm}} = x_{[t_2]}\,\Big(W_j^Q\,\mathbf{I_d}\,W_j^{K\top}\Big)\,x_{[t_1]}^{\top} \\
+          \text{LoomFormer:}\quad & s_{t_2 \to t_1}^{\text{Loom}} = x_{[t_2]}\,\underbrace{\Big(W_{\text{port}}^{R,(j,Q)}\,\big(\mathbf{M_{[t_2]} M_{[t_1]}^{\top}}\big)\,W_{\text{port}}^{R,(j,K)\top}\Big)}_{\text{data-dependent } W_{QK}^{\text{eff}}(t_2, t_1)}\,x_{[t_1]}^{\top}
+          \end{aligned}
           \]
         </div>
 
         <p>
-          The contrast is crystal clear: a standard Transformer sandwiches a fixed identity \(I_d\) in the middle, locking \(W_{QK}^{(j)}\) once training finishes. LoomFormer inserts a live <strong>two-token memory kernel</strong> \(M_{[t_2]} M_{[t_1]}^{\top} \in \mathbb{R}^{d_k \times d_k}\)—whose \((u,v)\) entry measures how closely the earlier head outputs stored in slot \(u\) of token \(t_2\) match slot \(v\) of token \(t_1\)—upgrading static \(W_{QK}\) into a context-dependent effective circuit \(W_{QK}^{\text{eff}}(t_2, t_1)\). The matrix \(M\) inside this circuit is the Fast Weight introduced next: it replaces the static projections \(W_j^Q / W_j^K\), and pairing the two tokens’ \(M\) matrices forms the dynamic \(W_{QK}^{\text{eff}}\).
+          The contrast is straightforward: a standard Transformer sandwiches a fixed identity \(I_d\) in the middle, locking \(W_{QK}^{(j)}\) once training finishes. LoomFormer inserts a live <strong>two-token memory kernel</strong> \(M_{[t_2]} M_{[t_1]}^{\top} \in \mathbb{R}^{d_k \times d_k}\)—whose \((u,v)\) entry measures how closely the earlier head outputs stored in slot \(u\) of token \(t_2\) match slot \(v\) of token \(t_1\)—upgrading static \(W_{QK}\) into a context-dependent effective circuit \(W_{QK}^{\text{eff}}(t_2, t_1)\). The matrix \(M\) inside this circuit is the Fast Weight introduced next: it replaces the static projections \(W_j^Q / W_j^K\), and pairing the two tokens’ \(M\) matrices forms the dynamic \(W_{QK}^{\text{eff}}\).
         </p>
 
         <h3>Perspective 2 · Dual View: Matrix Stream \(M\) as Depth-Evolving “Fast Weights”</h3>
         <p>
-          To a downstream head arriving with a short vector \(q\), the matrix freshly written by earlier heads on the right is simply performing a linear transformation. Beyond “memory + circuit rewiring,” LoomFormer can therefore be viewed through a completely equivalent <strong>Fast Weights (dynamic parameters)</strong> lens—the depth-wise manifestation of linear attention’s classic associative-memory ↔ dynamic-weight duality:
+          To a downstream head arriving with a short vector \(q\), the matrix freshly written by earlier heads on the right is simply performing a linear transformation. Beyond “memory + circuit rewiring,” LoomFormer can therefore be viewed through a mathematically equivalent <strong>Fast Weights (dynamic parameters)</strong> lens—the depth-wise manifestation of linear attention’s classic associative-memory ↔ dynamic-weight duality:
         </p>
 
         <div class="math-display">
           \[
-          \text{Standard Transformer:}\; \underbrace{x \in \mathbb{R}^{1 \times D}}_{\text{shared large residual stream}} \times \underbrace{W_j^s \in \mathbb{R}^{D \times d}}_{\text{per-head static matrix}} = u_j^{(s)}
-          \]
-          \[
-          \text{LoomFormer:}\; \underbrace{x \in \mathbb{R}^{1 \times D}}_{\text{main residual stream}} \xrightarrow{\;W_{\text{port}}^{R,(j,s)}\;} \underbrace{q_{j,s}^m \in \mathbb{R}^{1 \times d_k}}_{\text{per-head “mini residual stream”}} \times \underbrace{M_{[t]}^{(l)} \in \mathbb{R}^{d_k \times d}}_{\text{shared dynamic projection (Fast Weights)}} = u_j^{(s)}
+          \begin{aligned}
+          \text{Standard:}\quad & \underbrace{x \in \mathbb{R}^{1 \times D}}_{\text{shared residual stream}} \times \underbrace{W_j^s \in \mathbb{R}^{D \times d}}_{\text{per-head static matrix}} = u_j^{(s)} \\
+          \text{LoomFormer:}\quad & \underbrace{x \in \mathbb{R}^{1 \times D}}_{\text{main stream}} \xrightarrow{\;W_{\text{port}}^{R,(j,s)}\;} \underbrace{q_{j,s}^m \in \mathbb{R}^{1 \times d_k}}_{\text{“mini stream”}} \times \underbrace{M_{[t]}^{(l)} \in \mathbb{R}^{d_k \times d}}_{\text{shared Fast Weights}} = u_j^{(s)}
+          \end{aligned}
           \]
         </div>
 
         <p>
-          In this frame of reference, states and parameters undergo an intriguing <strong>role reversal</strong>. A standard Transformer shares one large residual vector \(x\) across all heads and relies on separate static weight matrices \(W_j^s\) to read distinct features. LoomFormer flips that around: all Q / K / V / O ports in a layer <strong>share one depth-evolving dynamic parameter matrix</strong> \(M_{[t]}\) (at each layer, \(\Delta M = \sum_i k_i^m \otimes o_i\) adds a rank-at-most-1 outer product per writer head—if one borrows the analogy of “single-step Test-Time Training,” it is this forward-pass memory that updates across depth rather than trained weights receiving gradient steps at inference), while projecting \(x\) into distinct low-dimensional “mini residual streams” \(q_{j,s}^m\) that multiply \(M_{[t]}\) to read out \(\tilde{q},\, \tilde{k},\, v,\, o^m\).
+          In this frame of reference, states and parameters swap roles. A standard Transformer shares one large residual vector \(x\) across all heads and relies on separate static weight matrices \(W_j^s\) to read distinct features. LoomFormer flips that around: all Q / K / V / O ports in a layer <strong>share one depth-evolving dynamic parameter matrix</strong> \(M_{[t]}\) (at each layer, \(\Delta M = \sum_i k_i^m \otimes o_i\) adds a rank-at-most-1 outer product per writer head—if one borrows the analogy of “single-step Test-Time Training,” it is this forward-pass memory that updates across depth rather than trained weights receiving gradient steps at inference), while projecting \(x\) into distinct low-dimensional “mini residual streams” \(q_{j,s}^m\) that multiply \(M_{[t]}\) to read out \(\tilde{q},\, \tilde{k},\, v,\, o^m\).
         </p>
 
         <p>
-          Plugging this back into Perspective 1 makes the equivalence immediate: \(s_{t_2 \to t_1}^{\text{Loom}} = (q_{j,Q}^m M_{[t_2]})(q_{j,K}^m M_{[t_1]})^{\top}\), where \(M_{[t_2]}\) and \(M_{[t_1]}\) are the two tokens’ bespoke dynamic projection matrices evolved on the fly during the forward pass. Whether read as “matrix memory + dynamic routing ports” or “mini vector streams + depth-evolving fast weights,” the two views are algebraically identical and point to the same essence: <strong>giving every token the freedom to rewire its own cross-layer connections during a single forward pass</strong>.
+          Plugging this back into Perspective 1 makes the equivalence immediate: \(s_{t_2 \to t_1}^{\text{Loom}} = (q_{j,Q}^m M_{[t_2]})(q_{j,K}^m M_{[t_1]})^{\top}\), where \(M_{[t_2]}\) and \(M_{[t_1]}\) are the two tokens’ per-token dynamic projection matrices accumulated during the forward pass. Whether read as “matrix memory + dynamic routing ports” or “mini vector streams + depth-evolving fast weights,” the two views are algebraically identical and point to the same essence: <strong>giving every token the freedom to rewire its own cross-layer connections during a single forward pass</strong>.
         </p>
 
         <!-- ==================== SECTION 6 ==================== -->
         <h2 id="sec-6">6. Summary</h2>
         <p>
-          Looking back across the arc from mechanistic interpretability to architecture design: through <strong>GAR</strong> and backward attribution on real models, we saw that Transformers solve reasoning tasks by composing QK/OV circuits across layers and tokens—and saw the bottlenecks imposed by fixed pairings and a narrow residual stream. <strong>DCFormer</strong> first unlocked dynamic head composition within a layer; <strong>MUDDFormer</strong> introduced four-way dynamic dense connections for implicit cross-layer head mixing; and <strong>LoomFormer</strong> finally brought dynamic rewiring down to explicit per-token head granularity via its dual vector-control and matrix-memory streams. Opening the black box is not just about explaining models—it is about following the true geometry of information flow to design the next generation of architectures.
+          Looking back across the arc from mechanistic interpretability to architecture design: through <strong>GAR</strong> and backward attribution on real models, we saw that Transformers solve reasoning tasks by composing QK/OV circuits across layers and tokens—and saw the bottlenecks imposed by fixed pairings and a narrow residual stream. <strong>DCFormer</strong> first unlocked dynamic head composition within a layer; <strong>MUDDFormer</strong> introduced four-way dynamic dense connections for implicit cross-layer head mixing; and <strong>LoomFormer</strong> finally brought dynamic rewiring down to explicit per-token head granularity via its dual vector-control and matrix-memory streams. In our experience, tracing how information moves inside trained models has been a practical way to spot architectural bottlenecks that are easy to miss from loss curves alone.
         </p>
 
         <div class="callout">
@@ -958,6 +981,37 @@ Germany:</pre>
             </li>
           </ul>
         </div>
+
+        <h3 id="limitations">Limitations</h3>
+        <p>To be upfront about what this post and our current experiments do <em>not</em> yet establish:</p>
+        <ul>
+          <li>
+            <strong>Preliminary attribution on mHC and LoomFormer:</strong> Our mechanistic measurements on LoomFormer and mHC (routing effective rank, deep-layer active head ratio, and the 10-hop OV-relay probe) are still early, coarse-grained findings rather than a mature attribution methodology. Systematic, path-level attribution across coupled vector and matrix streams—and head-to-head circuit comparisons against mHC/MUDDFormer on richer tasks—remain work in progress.
+          </li>
+          <li>
+            <strong>Scale and post-training regime:</strong> Our pre-training experiments go up to 2.8B parameters / 300B tokens (and 1.43B on the Pile scaling law), while the SmolLM2 attribution walkthrough uses a 360M model. Whether the scaling multiplier, active-head gains, and dynamic routing behavior transfer cleanly to 10B–100B+ dense/MoE models—or survive SFT and RL post-training—has not been tested yet.
+          </li>
+          <li>
+            <strong>Systems overhead vs. theoretical FLOPs:</strong> Although LoomFormer adds only ~2% theoretical FLOPs, real wall-clock training and inference throughput depends on kernel fusion and memory-bandwidth engineering for the per-token matrix stream (\(M \in \mathbb{R}^{d_k \times d}\)), which is not yet as maturely optimized as standard Transformer kernels.
+          </li>
+          <li>
+            <strong>Visualization and linear-expansion approximations:</strong> The 3D hypersphere trajectories compress 960-D activations down to 3 dimensions, and the symbolic QK/OV matrix products in Section 1.4 omit RMSNorm scaling and RoPE nonlinearities. Both are meant as intuition-building lenses backed by causal checks rather than exact full-dimensional accounts.
+          </li>
+        </ul>
+
+        <h3 id="open-questions">Open Questions for Discussion</h3>
+        <p>I would love to hear thoughts from readers working on interpretability, architectures, or alignment on three questions that keep coming up in our work (feel free to jump into the <a href="#discussion">comments below</a>):</p>
+        <ol>
+          <li>
+            <strong>How do new architectures reshape interpretability, attribution, and safety—and what breaks?</strong> Standard attribution tools lean heavily on a single linear residual stream and static virtual weights (\(W_O W_I\)). In an architecture like LoomFormer, decoupling control (\(x\)) from temporary content (\(M\)) exposes explicit per-token read/write routing ports, which could make local attribution and white-box monitoring cleaner; at the same time, high-rank dynamic rewiring (effective rank 41.0) raises an obvious safety question: could a model dynamically assemble context-dependent circuits on OOD inputs that static audits miss?
+          </li>
+          <li>
+            <strong>Pre-training architectural intervention vs. post-hoc MI intervention:</strong> Most MI interventions (patching, steering, ablation) act on already-trained models. Designing a mechanism like LoomFormer is a <em>pre-training</em> intervention on the inductive bias and gradient pathways themselves, which visibly shifts what circuits form during training (e.g., lifting deep-layer active heads from 22.9% to 74.4% and sustaining 10-hop OV relays). How far can pre-training architectural priors go in steering training dynamics toward cleaner, more modular circuits?
+          </li>
+          <li>
+            <strong>What stays invariant for MI across architectures?</strong> As models diversify across dynamic residual streams, looped/recurrent-depth Transformers, linear attention, and state-space models, architecture-specific formulas like \(W_{QK}\) and \(W_{OV}\) stop being universal. What are the right architecture-agnostic primitives for MI (e.g., state read/write slots, context-dependent routing, feature reuse and superposition) so interpretability tools do not have to be rebuilt from scratch every time architectures shift?
+          </li>
+        </ol>
 
         <h2 id="references">Figure Credits &amp; References</h2>
 
