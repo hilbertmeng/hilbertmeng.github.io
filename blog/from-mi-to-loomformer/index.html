@@ -79,6 +79,7 @@
           <li><a href="#sec-5">5. Discussion: Two Dual Views</a></li>
           <li><a href="#sec-6">6. Summary &amp; Resources</a></li>
           <li><a href="#references">Figure Credits &amp; References</a></li>
+          <li><a href="#citation">Citation</a></li>
           <li><a href="#discussion">Discussion &amp; Feedback</a></li>
         </ul>
       </aside>
@@ -1038,6 +1039,37 @@ Germany:</pre>
           </li>
         </ol>
 
+        <h2 id="citation">Citation</h2>
+        <p>If you find this blog post or the LoomFormer paper useful in your work, please consider citing:</p>
+
+        <div class="cite-block">
+          <div class="cite-head">
+            <strong>Cite this blog post</strong>
+            <button class="copy-btn" type="button" data-copy-target="bibtex-blog">Copy BibTeX</button>
+          </div>
+          <pre id="bibtex-blog">@misc{meng2026loomformerblog,
+  author       = {Meng, Qingye},
+  title        = {From Mechanistic Interpretability to LoomFormer: Upgrading Transformer Circuits},
+  year         = {2026},
+  month        = dec,
+  howpublished = {\url{https://hilbertmeng.github.io/blog/from-mi-to-loomformer/}},
+  note         = {Blog post}
+}</pre>
+        </div>
+
+        <div class="cite-block">
+          <div class="cite-head">
+            <strong>Cite the LoomFormer paper</strong>
+            <button class="copy-btn" type="button" data-copy-target="bibtex-paper">Copy BibTeX</button>
+          </div>
+          <pre id="bibtex-paper">@article{xiao2026loomformer,
+  title   = {Rewirable Circuits in Transformers with Loom Attention},
+  author  = {Xiao, Da and Meng, Qingye and Li, Shengping and Yuan, Xingyuan},
+  journal = {arXiv preprint arXiv:2611.30634},
+  year    = {2026}
+}</pre>
+        </div>
+
         <h2 id="discussion">Discussion &amp; Feedback</h2>
         <div class="discussion-box">
           <p>
@@ -1122,6 +1154,20 @@ Germany:</pre>
             throwOnError: false
           });
         }
+      });
+
+      // Copy BibTeX buttons
+      document.querySelectorAll(".copy-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const target = document.getElementById(btn.dataset.copyTarget);
+          if (!target) return;
+          try {
+            await navigator.clipboard.writeText(target.textContent.trim());
+            const orig = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => { btn.textContent = orig; }, 1600);
+          } catch (_) {}
+        });
       });
 
       // Highlight active TOC entry on scroll
