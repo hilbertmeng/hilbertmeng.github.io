@@ -992,9 +992,6 @@ Germany:</pre>
             <strong>Scale and post-training regime:</strong> Our pre-training experiments go up to 2.8B parameters / 300B tokens (and 1.43B on the Pile scaling law), while the SmolLM2 attribution walkthrough uses a 360M model. Whether the scaling multiplier, active-head gains, and dynamic routing behavior transfer cleanly to 10B–100B+ dense/MoE models—or survive SFT and RL post-training—has not been tested yet.
           </li>
           <li>
-            <strong>Systems overhead vs. theoretical FLOPs:</strong> Although LoomFormer adds only ~2% theoretical FLOPs, real wall-clock training and inference throughput depends on kernel fusion and memory-bandwidth engineering for the per-token matrix stream (\(M \in \mathbb{R}^{d_k \times d}\)), which is not yet as maturely optimized as standard Transformer kernels.
-          </li>
-          <li>
             <strong>Visualization and linear-expansion approximations:</strong> The 3D hypersphere trajectories compress 960-D activations down to 3 dimensions, and the symbolic QK/OV matrix products in Section 1.4 omit RMSNorm scaling and RoPE nonlinearities. Both are meant as intuition-building lenses backed by causal checks rather than exact full-dimensional accounts.
           </li>
         </ul>
